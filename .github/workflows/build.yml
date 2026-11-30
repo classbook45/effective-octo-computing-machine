@@ -1,0 +1,81 @@
+name: ADB FROM PHONE CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: adb-from-phone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android - build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build APK and run unit tests
+        working-directory: android-companion
+        run: gradle testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adb-from-phone-android-debug
+          path: android-companion/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  ios:
+    name: iPadOS - simulator build
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios-host
+        run: xcodegen generate
+      - name: Build for iOS Simulator
+        run: |
+          xcodebuild -project ios-host/ADBFromPhone.xcodeproj \
+            -scheme ADBFromPhone \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios build CODE_SIGNING_ALLOWED=NO
+      - name: Package simulator app
+        run: |
+          cd build/ios/Build/Products
+          ditto -c -k --sequesterRsrc --keepParent Debug-iphonesimulator/ADBFromPhone.app "$GITHUB_WORKSPACE/ADBFromPhone-iOS-Simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adb-from-phone-ios-simulator
+          path: ADBFromPhone-iOS-Simulator.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish verified CI prerelease
+    needs: [android, ios]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create release notes
+        run: |
+          echo "## ADB FROM PHONE build ${GITHUB_RUN_NUMBER}" > release-notes.md
+          echo "" >> release-notes.md
+          echo "CI builds completed successfully. iOS artifact is Simulator-only; Android artifact is a debug APK." >> release-notes.md
+          echo "Generic USB ADB host functionality is not claimed." >> release-notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ci-build-${{ github.run_number }}
+          name: "ADB FROM PHONE CI build ${{ github.run_number }}"
+          body_path: release-notes.md
+          prerelease: true
+          make_latest: false
