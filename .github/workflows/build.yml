@@ -56,7 +56,9 @@ jobs:
       - name: Package simulator app
         run: |
           cd build/ios/Build/Products
-          ditto -c -k --sequesterRsrc --keepParent Debug-iphonesimulator/ADBFromPhone.app "$GITHUB_WORKSPACE/ADBFromPhone-iOS-Simulator.zip"
+          APP_PATH=$(find Debug-iphonesimulator -maxdepth 1 -type d -name '*.app' -print -quit)
+          test -n "$APP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$GITHUB_WORKSPACE/ADBFromPhone-iOS-Simulator.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: adb-from-phone-ios-simulator
