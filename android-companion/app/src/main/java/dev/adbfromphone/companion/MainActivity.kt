@@ -1,8 +1,13 @@
 package dev.adbfromphone.companion
 
 import android.app.Activity
-import android.os.Bundle
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.hardware.usb.UsbManager
+import android.os.Build
+import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -24,7 +29,33 @@ class MainActivity : ComponentActivity() {
 private fun CompanionScreen(activity: Activity) {
     val manager = remember { activity.getSystemService(UsbManager::class.java) }
     var refresh by remember { mutableIntStateOf(0) }
+    var lastEvent by remember { mutableStateOf("Waiting for USB attach/detach events.") }
     val devices = remember(refresh) { manager.deviceList.values.toList() }
+
+    DisposableEffect(activity) {
+        val filter = IntentFilter().apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                lastEvent = when (intent?.action) {
+                    UsbManager.ACTION_USB_DEVICE_ATTACHED -> "USB peripheral attached. THE CABLE HAS ENTERED THE CHAT."
+                    UsbManager.ACTION_USB_DEVICE_DETACHED -> "USB peripheral detached. BRO LEFT THE SERVER."
+                    else -> "Unknown USB event."
+                }
+                refresh++
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            activity.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            activity.registerReceiver(receiver, filter)
+        }
+        onDispose { activity.unregisterReceiver(receiver) }
+    }
+
     MaterialTheme(colorScheme = darkColorScheme()) {
         Scaffold { padding ->
             LazyColumn(
@@ -35,6 +66,7 @@ private fun CompanionScreen(activity: Activity) {
                     Text("ADB FROM PHONE 💀", style = MaterialTheme.typography.headlineMedium)
                     Text("THE ANDROID SIDE HAS SPAWNED.", color = MaterialTheme.colorScheme.primary)
                     Text("USB host peripherals detected: ${devices.size}")
+                    Text(lastEvent, style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = { refresh++ }) { Text("Refresh USB inventory") }
                     Text("This lists peripherals hosted by THIS Android device. It does not prove an iPad connection or ADB authorization.")
                 }
