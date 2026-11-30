@@ -1,0 +1,10 @@
+# Android
+.gradle/
+**/build/
+local.properties
+*.iml
+# Xcode
+DerivedData/
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+.swiftpm/
