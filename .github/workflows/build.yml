@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   android:
-    name: Android - build and tests
+    name: Android - auto-format, build and tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,10 +24,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Build APK and run unit tests
-        working-directory: android-companion
-        run: gradle testDebugUnitTest assembleDebug
+      - uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: 8.10.2
+          build-root-directory: android-companion
+          arguments: ktlintFormat testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: adb-from-phone-android-debug
@@ -35,12 +36,14 @@ jobs:
           if-no-files-found: error
 
   ios:
-    name: iPadOS - simulator build
+    name: iPadOS - auto-format and simulator build
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen and SwiftFormat
+        run: brew install xcodegen swiftformat
+      - name: Safely format Swift sources
+        run: swiftformat ios-host/Sources
       - name: Generate Xcode project
         working-directory: ios-host
         run: xcodegen generate
@@ -72,6 +75,7 @@ jobs:
           echo "" >> release-notes.md
           echo "CI builds completed successfully. iOS artifact is Simulator-only; Android artifact is a debug APK." >> release-notes.md
           echo "Generic USB ADB host functionality is not claimed." >> release-notes.md
+          echo "Formatters run before compilation; semantic compile failures are not blindly rewritten." >> release-notes.md
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ci-build-${{ github.run_number }}
