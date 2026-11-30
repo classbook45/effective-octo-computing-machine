@@ -24,11 +24,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/gradle-build-action@v3
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.10.2
-          build-root-directory: android-companion
-          arguments: ktlintFormat testDebugUnitTest assembleDebug
+          gradle-version: '8.10.2'
+      - name: Format, test and build Android APK
+        working-directory: android-companion
+        run: gradle --no-daemon ktlintFormat testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: adb-from-phone-android-debug
