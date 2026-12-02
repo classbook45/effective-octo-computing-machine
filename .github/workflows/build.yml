@@ -90,24 +90,16 @@ jobs:
           "$RUNNER_TEMP/ldid" -h "$DYLIB" | tee "$RUNNER_TEMP/ios-dylib-signature.txt"
           grep -qi 'CDHash' "$RUNNER_TEMP/ios-dylib-signature.txt"
 
-          # Rebuild the .geode archive with the signed dylib at the archive root.
-          EXTRACT_DIR="$EXTRACT_DIR" SIGNED_PACKAGE="$SIGNED_PACKAGE" python3 - <<'PY'
-          import os
-          from pathlib import Path
-          from zipfile import ZIP_DEFLATED, ZipFile
-
-          root = Path(os.environ["EXTRACT_DIR"])
-          output = Path(os.environ["SIGNED_PACKAGE"])
-          files = sorted(p for p in root.rglob("*") if p.is_file())
-          if not files or not (root / "mod.json").is_file():
-              raise SystemExit("Extracted .geode package is incomplete")
-          with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
-              for path in files:
-                  archive.write(path, path.relative_to(root).as_posix())
-          PY
+          # Repackage with Geode's own CLI instead of manually rebuilding the ZIP.
+          # This preserves the exact .geode package format expected by the loader.
+          test -s "$EXTRACT_DIR/mod.json"
+          docker exec builder geode package new /src/"$(basename "$EXTRACT_DIR")" \
+            --binary /src/"$(basename "$EXTRACT_DIR")"/"$MOD_ID.ios.dylib" \
+            --output /src/artifacts/"$(basename "$PACKAGE")"
 
           unzip -t "$SIGNED_PACKAGE"
-          echo "Ad-hoc signed iOS binary and rebuilt package: $SIGNED_PACKAGE"
+          unzip -p "$SIGNED_PACKAGE" mod.json | jq -e '.id == "'"$MOD_ID"'"'
+          echo "Ad-hoc signed iOS binary and Geode-CLI rebuilt package: $SIGNED_PACKAGE"
 
       - name: Validate and collect the Geode package
         run: |
