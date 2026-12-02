@@ -1,0 +1,18 @@
+{
+  "geode": "v4.10.0",
+  "gd": {
+    "ios": "2.2081"
+  },
+  "id": "classbook45.authentication-testing",
+  "name": "Authentication Testing",
+  "version": "v1.0.0",
+  "developer": "classbook45",
+  "description": "A small test mod for Geometry Dash account authentication and Argon Discord linking.",
+  "dependencies": {
+    "dankmeme.argon": ">=2.0.0"
+  },
+  "tags": [
+    "utility",
+    "developer"
+  ]
+}

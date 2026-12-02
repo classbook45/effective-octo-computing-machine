@@ -1,88 +1,31 @@
-name: ADB FROM PHONE CI
+name: Build Authentication Testing (iOS)
 
 on:
   push:
-    branches: [main]
-    paths-ignore: ['**.md']
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write
-
-concurrency:
-  group: adb-from-phone-${{ github.ref }}
-  cancel-in-progress: true
+  contents: read
 
 jobs:
-  android:
-    name: Android - auto-format, build and tests
-    runs-on: ubuntu-latest
+  build-ios:
+    name: Build Geode mod for iOS
+    runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.10.2'
-      - name: Format, test and build Android APK
-        working-directory: android-companion
-        run: gradle --no-daemon ktlintFormat testDebugUnitTest assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: adb-from-phone-android-debug
-          path: android-companion/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+      - name: Check out source
+        uses: actions/checkout@v4
 
-  ios:
-    name: iPadOS - auto-format and simulator build
-    runs-on: macos-14
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install XcodeGen and SwiftFormat
-        run: brew install xcodegen swiftformat
-      - name: Safely format Swift sources
-        run: swiftformat ios-host/Sources
-      - name: Generate Xcode project
-        working-directory: ios-host
-        run: xcodegen generate
-      - name: Build for iOS Simulator
-        run: |
-          xcodebuild -project ios-host/ADBFromPhone.xcodeproj \
-            -scheme ADBFromPhone \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/ios build CODE_SIGNING_ALLOWED=NO
-      - name: Package simulator app
-        run: |
-          cd build/ios/Build/Products
-          APP_PATH=$(find Debug-iphonesimulator -maxdepth 1 -type d -name '*.app' -print -quit)
-          test -n "$APP_PATH"
-          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$GITHUB_WORKSPACE/ADBFromPhone-iOS-Simulator.zip"
-      - uses: actions/upload-artifact@v4
+      - name: Build iOS Geode package
+        uses: geode-sdk/build-geode-mod@main
         with:
-          name: adb-from-phone-ios-simulator
-          path: ADBFromPhone-iOS-Simulator.zip
-          if-no-files-found: error
+          target: iOS
 
-  release:
-    name: Publish verified CI prerelease
-    needs: [android, ios]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Create release notes
-        run: |
-          echo "## ADB FROM PHONE build ${GITHUB_RUN_NUMBER}" > release-notes.md
-          echo "" >> release-notes.md
-          echo "CI builds completed successfully. iOS artifact is Simulator-only; Android artifact is a debug APK." >> release-notes.md
-          echo "Generic USB ADB host functionality is not claimed." >> release-notes.md
-          echo "Formatters run before compilation; semantic compile failures are not blindly rewritten." >> release-notes.md
-      - uses: softprops/action-gh-release@v2
+      - name: Upload .geode package
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ci-build-${{ github.run_number }}
-          name: "ADB FROM PHONE CI build ${{ github.run_number }}"
-          body_path: release-notes.md
-          prerelease: true
-          make_latest: false
+          name: authentication-testing-ios
+          path: build/**/*.geode
+          if-no-files-found: error
+          retention-days: 14

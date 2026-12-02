@@ -1,24 +1,25 @@
-# ADB FROM PHONE 💀🔥
+# Authentication Testing
 
-Power level: 1236635635645465454554% (fictional meme meter).
+A minimal Geometry Dash Geode test mod for:
 
-Two-app Android diagnostics project:
-- Android companion: Kotlin + Jetpack Compose; real USB attach/detach inventory for peripherals hosted by Android.
-- iPad host: SwiftUI dashboard and honest transport capability reporting.
-- CI: Android build/tests, iOS Simulator build, artifacts, and prerelease on successful main builds.
+- Testing Geometry Dash account authentication with Argon.
+- Linking a Discord account through Argon's OAuth flow.
+- Checking whether a Discord account is linked.
 
-## USB reality check
-A USB-C cable and charging indication do not prove data access. Public iPadOS APIs do not provide a general-purpose interface for arbitrary USB host endpoints, so this repository does not claim that the iPad app can directly speak the Android ADB USB interface. Wireless ADB over a user-authorized network is the practical next transport to implement.
+## iOS build
 
-The Android companion detects USB attach/detach inventory for devices the Android tablet itself hosts. It is not a replacement for Android's system adbd.
+GitHub Actions builds the **iOS** Geode target on a macOS runner and uploads the resulting `.geode` package as the `authentication-testing-ios` artifact.
 
-## Build
-Android: open android-companion in Android Studio, or run gradle testDebugUnitTest assembleDebug from that directory.
-iPad: install XcodeGen, run xcodegen generate in ios-host, then build the ADBFromPhone scheme for iOS Simulator.
+This is a Geode mod build, not a standalone iOS app. iOS JIT-less support depends on the installed Geode/iOS setup and the mod's runtime compatibility; the CI target alone cannot guarantee that every JIT-less environment will load it.
 
-The CI iOS artifact is a Simulator build, not a signed installable iPad IPA. Device signing requires Apple signing credentials and provisioning.
+## Buttons
 
-## Safety
-No automatic bootloader unlock, partition flashing, userdata wipe, or privileged command execution. Bootloader status is informational only. OEM unlocking enabled is not proof that the bootloader is unlocked.
+- **GD Auth** runs `argon::startAuth()`. The temporary access token is discarded and is never logged or stored.
+- **Link Discord** starts Argon's Discord OAuth flow and opens the returned URL in the browser.
+- **Discord Status** checks the link state using `argon::discord::getLinkState()`.
 
-Memes are presentation only. Device state, errors, and command output remain factual. THE CABLE HAS ENTERED THE CHAT.
+Argon dependency: `dankmeme.argon >= 2.0.0`.
+
+## Security note
+
+This is a client-side integration test. Do not send Argon access tokens to untrusted endpoints or store them. If a real service needs to verify a user, perform token validation on a trusted backend over HTTPS.
