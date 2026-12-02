@@ -73,8 +73,8 @@ jobs:
 
           MOD_ID="$(jq -er '.id' mod.json)"
           EXTRACT_DIR="$RUNNER_TEMP/geode-package"
-          SIGNED_PACKAGE="$RUNNER_TEMP/$(basename "$PACKAGE").signed"
-          mkdir -p "$EXTRACT_DIR"
+          mkdir -p "$EXTRACT_DIR" "$GITHUB_WORKSPACE/artifacts"
+          SIGNED_PACKAGE="$GITHUB_WORKSPACE/artifacts/$(basename "$PACKAGE")"
           unzip -q "$PACKAGE" -d "$EXTRACT_DIR"
 
           DYLIB="$EXTRACT_DIR/$MOD_ID.ios.dylib"
@@ -106,23 +106,20 @@ jobs:
                   archive.write(path, path.relative_to(root).as_posix())
           PY
 
-          mv "$SIGNED_PACKAGE" "$PACKAGE"
-          unzip -t "$PACKAGE"
-          echo "Ad-hoc signed iOS binary and rebuilt package: $PACKAGE"
+          unzip -t "$SIGNED_PACKAGE"
+          echo "Ad-hoc signed iOS binary and rebuilt package: $SIGNED_PACKAGE"
 
       - name: Validate and collect the Geode package
         run: |
           set -euo pipefail
-          PACKAGE="$(find build-ios -type f -name '*.geode' -print -quit)"
+          PACKAGE="$(find artifacts -maxdepth 1 -type f -name '*.geode' -print -quit)"
           if [ -z "$PACKAGE" ]; then
-            echo "Build completed without producing a .geode package."
+            echo "Signing completed without producing a .geode package in artifacts/."
             exit 1
           fi
-          mkdir -p artifacts
-          cp "$PACKAGE" artifacts/
-          test -s "artifacts/$(basename "$PACKAGE")"
-          unzip -t "artifacts/$(basename "$PACKAGE")"
-          echo "Verified package: artifacts/$(basename "$PACKAGE")"
+          test -s "$PACKAGE"
+          unzip -t "$PACKAGE"
+          echo "Verified package: $PACKAGE"
 
       - name: Stop build container
         if: always()
