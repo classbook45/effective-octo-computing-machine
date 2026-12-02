@@ -70,8 +70,37 @@ def ensure_cxx23(output):
     path.write_text(updated)
     return ["CMakeLists.txt: set required C++ standard to C++23"]
 
+def ensure_modify_header(output):
+    """Repair Geode's explicit modified-class header requirement."""
+    if not re.search(r"Modified class not recognized.*include <Geode/modify/", output, re.I | re.S):
+        return []
+
+    source_files = sorted((ROOT / "src").rglob("*.cpp"))
+    for path in source_files:
+        data = path.read_text(errors="replace")
+        match = re.search(r"class\\s+\\$modify\\s*\\(\\s*\\w+\\s*,\\s*(\\w+)\\s*\\)", data)
+        if not match:
+            continue
+
+        base_class = match.group(1)
+        required = f"#include <Geode/modify/{base_class}.hpp>"
+        if required in data:
+            continue
+
+        geode_include = "#include <Geode/Geode.hpp>"
+        if data.count(geode_include) != 1:
+            print(f"REFUSED Geode header patch: {path.relative_to(ROOT)} has no unique Geode include anchor")
+            continue
+
+        path.write_text(data.replace(geode_include, geode_include + "\\n" + required, 1))
+        return [f"{path.relative_to(ROOT)}: added required Geode modify header for {base_class}"]
+
+    return []
+
+
 def apply_known_repairs(output):
     changes = []
+    changes += ensure_modify_header(output)
     # Argon v2 migration: this exact old include is known to be invalid.
     if re.search(r"(?:fatal )?error:.*(?:argon\.hpp|dankmeme\.argon).*file not found", output, re.I):
         changes += replace_in_sources(
