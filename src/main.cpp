@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include <dankmeme.argon/argon.hpp>
+#include <Geode/modify/MenuLayer.hpp>
 
 using namespace geode::prelude;
 
