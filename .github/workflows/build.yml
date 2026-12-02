@@ -54,6 +54,62 @@ jobs:
       - name: Run local deterministic auto-fixer (maximum 15 compile attempts)
         run: python3 scripts/autofix_build.py --max-attempts 15
 
+      - name: Ad-hoc sign the iOS mod binary before packaging
+        run: |
+          set -euo pipefail
+
+          # ldid creates the ad-hoc Mach-O code signature required for a CDHash.
+          # Pin the exact upstream release and verify its published asset digest.
+          LDID_URL="https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_linux_x86_64"
+          LDID_SHA256="d7d8c8b06ec913b2778e3e2e0306b5383e83fafe994a3f8acf25f4a525e2a9e9"
+
+          curl --fail --location --retry 3 "$LDID_URL" --output "$RUNNER_TEMP/ldid"
+          echo "$LDID_SHA256  $RUNNER_TEMP/ldid" | sha256sum --check -
+          chmod +x "$RUNNER_TEMP/ldid"
+          "$RUNNER_TEMP/ldid" --version
+
+          PACKAGE="$(find build-ios -type f -name '*.geode' -print -quit)"
+          test -n "$PACKAGE"
+
+          MOD_ID="$(jq -er '.id' mod.json)"
+          EXTRACT_DIR="$RUNNER_TEMP/geode-package"
+          SIGNED_PACKAGE="$RUNNER_TEMP/$(basename "$PACKAGE").signed"
+          mkdir -p "$EXTRACT_DIR"
+          unzip -q "$PACKAGE" -d "$EXTRACT_DIR"
+
+          DYLIB="$EXTRACT_DIR/$MOD_ID.ios.dylib"
+          if [ ! -s "$DYLIB" ]; then
+            echo "Expected iOS binary missing from package: $MOD_ID.ios.dylib"
+            echo "Package contents:"
+            find "$EXTRACT_DIR" -maxdepth 3 -type f -print
+            exit 1
+          fi
+
+          file "$DYLIB"
+          "$RUNNER_TEMP/ldid" -S "$DYLIB"
+          "$RUNNER_TEMP/ldid" -h "$DYLIB" | tee "$RUNNER_TEMP/ios-dylib-signature.txt"
+          grep -qi 'CDHash' "$RUNNER_TEMP/ios-dylib-signature.txt"
+
+          # Rebuild the .geode archive with the signed dylib at the archive root.
+          EXTRACT_DIR="$EXTRACT_DIR" SIGNED_PACKAGE="$SIGNED_PACKAGE" python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+
+          root = Path(os.environ["EXTRACT_DIR"])
+          output = Path(os.environ["SIGNED_PACKAGE"])
+          files = sorted(p for p in root.rglob("*") if p.is_file())
+          if not files or not (root / "mod.json").is_file():
+              raise SystemExit("Extracted .geode package is incomplete")
+          with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
+              for path in files:
+                  archive.write(path, path.relative_to(root).as_posix())
+          PY
+
+          mv "$SIGNED_PACKAGE" "$PACKAGE"
+          unzip -t "$PACKAGE"
+          echo "Ad-hoc signed iOS binary and rebuilt package: $PACKAGE"
+
       - name: Validate and collect the Geode package
         run: |
           set -euo pipefail
