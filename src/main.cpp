@@ -1,5 +1,5 @@
 #include <Geode/Geode.hpp>
-#include <argon.hpp>
+#include <dankmeme.argon/argon.hpp>
 
 using namespace geode::prelude;
 
