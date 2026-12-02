@@ -9,7 +9,7 @@
   "developer": "classbook45",
   "description": "A small test mod for Geometry Dash account authentication and Argon Discord linking.",
   "dependencies": {
-    "dankmeme.argon": ">=2.0.0"
+    "dankmeme.argon": "2.0.0-beta.1"
   },
   "tags": [
     "utility",
