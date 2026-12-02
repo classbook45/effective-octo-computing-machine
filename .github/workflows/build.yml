@@ -72,7 +72,7 @@ jobs:
           test -n "$PACKAGE"
 
           MOD_ID="$(jq -er '.id' mod.json)"
-          EXTRACT_DIR="$RUNNER_TEMP/geode-package"
+          EXTRACT_DIR="$GITHUB_WORKSPACE/geode-package"
           mkdir -p "$EXTRACT_DIR" "$GITHUB_WORKSPACE/artifacts"
           SIGNED_PACKAGE="$GITHUB_WORKSPACE/artifacts/$(basename "$PACKAGE")"
           unzip -q "$PACKAGE" -d "$EXTRACT_DIR"
