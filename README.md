@@ -1,25 +1,17 @@
 # Authentication Testing
 
-A minimal Geometry Dash Geode test mod for:
+A Geometry Dash Geode mod for testing Argon account authentication and Discord linking on Geometry Dash 2.2091 (iOS).
 
-- Testing Geometry Dash account authentication with Argon.
-- Linking a Discord account through Argon's OAuth flow.
-- Checking whether a Discord account is linked.
+## Features
 
-## iOS build
+- **GD Auth** starts Argon authentication and discards the short-lived token after confirming success.
+- **Link Discord** requests the real Argon Discord OAuth URL and opens it in the browser.
+- **Discord Status** reads the linked Discord account details from Argon.
 
-GitHub Actions builds the **iOS** Geode target on a macOS runner and uploads the resulting `.geode` package as the `authentication-testing-ios` artifact.
+## Dependency
 
-This is a Geode mod build, not a standalone iOS app. iOS JIT-less support depends on the installed Geode/iOS setup and the mod's runtime compatibility; the CI target alone cannot guarantee that every JIT-less environment will load it.
+Uses the official Argon 2.x Geode mod API (dankmeme.argon >= 2.0.0). Argon 2.0 is a Geode mod dependency, not a CMake source-library dependency.
 
-## Buttons
+## Build
 
-- **GD Auth** runs `argon::startAuth()`. The temporary access token is discarded and is never logged or stored.
-- **Link Discord** starts Argon's Discord OAuth flow and opens the returned URL in the browser.
-- **Discord Status** checks the link state using `argon::discord::getLinkState()`.
-
-Argon dependency: `dankmeme.argon >= 2.0.0`.
-
-## Security note
-
-This is a client-side integration test. Do not send Argon access tokens to untrusted endpoints or store them. If a real service needs to verify a user, perform token validation on a trusted backend over HTTPS.
+GitHub Actions builds the iOS arm64 Geode package using the Geode Docker build action.
