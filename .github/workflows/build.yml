@@ -1,4 +1,4 @@
-name: Build Authentication Testing (iOS)
+name: Build Authentication Testing (iOS) with Local Auto-Fixer
 
 on:
   push:
@@ -9,16 +9,83 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build-ios:
-    name: Build Geode mod for iOS (Ubuntu)
+    name: Build, locally repair, and package iOS Geode mod
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
-      - name: Check out source
+      - name: Check out Authentication Testing
         uses: actions/checkout@v4
 
-      - name: Build and upload iOS Geode package
-        uses: geode-sdk/build-geode-mod-docker@v1
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          target: ios
-          upload: true
+          python-version: "3.12"
+
+      - name: Check out Geode bindings
+        uses: actions/checkout@v4
+        with:
+          repository: geode-sdk/bindings
+          path: bindings-repo-clone
+
+      - name: Start the official Geode iOS build container
+        run: |
+          set -euo pipefail
+          GEODE_VERSION="$(jq -r '.geode' mod.json)"
+          GEODE_VERSION="${GEODE_VERSION#v}"
+          IMAGE="ghcr.io/geode-sdk/geode:ios-${GEODE_VERSION}"
+          echo "Using official Geode image: $IMAGE"
+          docker pull "$IMAGE"
+          docker run -d \
+            --name builder \
+            -e GITHUB_ACTIONS=true \
+            -e CI=true \
+            -v "$GITHUB_WORKSPACE:/src" \
+            -w /src \
+            -v "$GITHUB_WORKSPACE/bindings-repo-clone:/bindings" \
+            "$IMAGE" \
+            sleep infinity
+
+      - name: Run local deterministic auto-fixer (maximum 15 compile attempts)
+        run: python3 scripts/autofix_build.py --max-attempts 15
+
+      - name: Validate and collect the Geode package
+        run: |
+          set -euo pipefail
+          PACKAGE="$(find build-ios -type f -name '*.geode' -print -quit)"
+          if [ -z "$PACKAGE" ]; then
+            echo "Build completed without producing a .geode package."
+            exit 1
+          fi
+          mkdir -p artifacts
+          cp "$PACKAGE" artifacts/
+          test -s "artifacts/$(basename "$PACKAGE")"
+          unzip -t "artifacts/$(basename "$PACKAGE")"
+          echo "Verified package: artifacts/$(basename "$PACKAGE")"
+
+      - name: Stop build container
+        if: always()
+        run: docker rm -f builder || true
+
+      - name: Upload final Geode package
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: authentication-testing-ios-geode
+          path: artifacts/*.geode
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload auto-fixer diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: authentication-testing-autofix-reports
+          path: reports/autofix/
+          if-no-files-found: warn
+          retention-days: 14
